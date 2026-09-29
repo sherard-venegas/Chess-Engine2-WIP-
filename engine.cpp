@@ -29,6 +29,10 @@ class Engine
         uint64_t not_H_file = 0b0111111101111111011111110111111101111111011111110111111101111111;
         uint64_t seventh_rank = 0x000000000000FF00;
         uint64_t second_rank = 0x00FF000000000000;
+        uint64_t c_blk_b_R = 0x0000000000000060;  //0110 1110 = possible castling blocker
+        uint64_t c_blk_b_L = 0x000000000000000E;
+        uint64_t c_blk_w_L = 0x0E00000000000000;
+        uint64_t c_blk_w_R = 0x6000000000000000;
 
     public:
         Engine ()
@@ -36,7 +40,7 @@ class Engine
             ahead = 10;
         }
 
-        Engine (uint64_t BK, uint64_t BQ, uint64_t BR, uint64_t BB, uint64_t BN, uint64_t BP, uint64_t WK, uint64_t WQ, uint64_t WR, uint64_t WB, uint64_t WN, uint64_t WP){
+        Engine (uint64_t BK, uint64_t BQ, uint64_t BR, uint64_t BB, uint64_t BN, uint64_t BP, uint64_t WK, uint64_t WQ, uint64_t WR, uint64_t WB, uint64_t WN, uint64_t WP, int right){
             black_king = BK;
             black_queen = BQ;
             black_rook = BR;
@@ -50,6 +54,7 @@ class Engine
             white_knight = WN;
             white_pawn = WP;
             ahead = 10;
+            c_rights = right;
         }
 
         void set_piles(int piles){
@@ -273,6 +278,24 @@ class Engine
             return atks;
         }
         
+        uint64_t castle_move(int play){
+            int side_r = play ? (c_rights & 12) : (c_rights & 3);
+            uint64_t board = play ? black_king : white_king;
+            uint64_t rooks = play ? black_rook : white_rook;
+            uint64_t castle = 0ULL;
+
+            uint64_t all_b = black_king + black_queen + black_rook + black_bishop + black_knight + black_pawn;
+            all_b += white_king + white_queen + white_rook + white_bishop + white_knight + white_pawn;
+
+            uint64_t blk_R = all_b & (play ? c_blk_b_R : c_blk_w_R);
+            uint64_t blk_L = all_b & (play ? c_blk_b_L : c_blk_w_L);
+
+            if( !(blk_R) && ( side_r & (play ? 4 : 2) ) && (rooks & board << 3)){ castle |= (board << 2); }
+
+            if( !(blk_L) && ( side_r & (play ? 8 : 1) ) && (rooks & board >> 4)){ castle |= (board >> 2); }
+
+            return castle;
+        }
         //need to be able to evaluate how favourable a current position is
         int eval_pos(){}
 

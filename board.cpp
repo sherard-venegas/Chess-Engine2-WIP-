@@ -109,27 +109,28 @@ class Board: public Engine
                     ind++;
                 }
                 curr_player = s_to_player[FENsplit.at(1)];
-                string cast_r = FENsplit.at(2);
+            }
 
-                for(int i = 0; i < cast_r.length(); i++){
-                    char cc = cast_r[i];
-                    
-                    switch(cc){
-                        case 'K':
-                            c_rights++;
-                            break;
-                        case 'Q':
-                            c_rights += 2;
-                            break;
-                        case 'k':
-                            c_rights += 4;
-                            break;
-                        case 'q':
-                            c_rights += 8;
-                            break;
-                        default:
-                            break;
-                    }
+            string cast_r = FENsplit.at(2);
+
+            for(int i = 0; i < cast_r.length(); i++){
+                char cc = cast_r[i];
+                
+                switch(cc){
+                    case 'K':
+                        c_rights++;
+                        break;
+                    case 'Q':
+                        c_rights += 2;
+                        break;
+                    case 'k':
+                        c_rights += 4;
+                        break;
+                    case 'q':
+                        c_rights += 8;
+                        break;
+                    default:
+                        break;
                 }
             }
             
@@ -288,4 +289,5 @@ class Board: public Engine
         uint64_t get_WB(){ return white_bishop; }
         uint64_t get_WN(){ return white_knight; }
         uint64_t get_WP(){ return white_pawn; }
+        int get_c(){ return c_rights; }
 };

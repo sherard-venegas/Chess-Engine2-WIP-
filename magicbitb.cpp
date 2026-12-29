@@ -220,7 +220,7 @@ void load_magics(){
             string part;
             int col = 0;
 
-            while(getline(ss, part, 's') && col < 2){
+            while(getline(ss, part, ',') && col < 2){
                 col ? b_magics[row] = stoull(part) : r_magics[row] = stoull(part);
                 col++;
             }
@@ -268,6 +268,7 @@ void find_all_sq_magics(){
         b_magics[square] = find_magic(square, BBits[square], 1);
     }
 
+    cout << "writing to files" << endl;
     write_magics();
     write_attks(0);
     write_attks(1);

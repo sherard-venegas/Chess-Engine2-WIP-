@@ -77,47 +77,46 @@ class Engine
             white_pawn = WP;
         }
 
-        void print_bitb(int num){
-            switch(num){
+        uint64_t pick_board(int b_num){
+            switch (b_num)
+            {
                 case 0:
-                    print_board(black_king);
-                    break;
+                    return black_king;
                 case 1:
-                    print_board(black_queen);
-                    break;
+                    return black_queen;
                 case 2:
-                    print_board(black_rook);
-                    break;
+                    return black_rook;
                 case 3:
-                    print_board(black_bishop);
-                    break;
+                    return black_bishop;
                 case 4:
-                    print_board(black_knight);
-                    break;
+                    return black_knight;
                 case 5:
-                    print_board(black_pawn);
-                    break;
+                    return black_pawn;
                 case 6:
-                    print_board(white_king);
-                    break;
+                    return white_king;
                 case 7:
-                    print_board(white_queen);
-                    break;
+                    return white_queen;
                 case 8:
-                    print_board(white_rook);
-                    break;
+                    return white_rook;
                 case 9:
-                    print_board(white_bishop);
-                    break;
+                    return white_bishop;
                 case 10:
-                    print_board(white_knight);
-                    break;
+                    return white_knight;
                 case 11:
-                    print_board(white_pawn);
-                    break;
-                default:
-                    break;
+                    return white_pawn;
             }
+        }
+
+        void print_bitb(int num){
+            print_board(pick_board(num));
+        }
+
+        uint64_t all_oppose(int play){
+            if(play){
+                return white_king | white_queen | white_rook | white_bishop | white_knight | white_pawn;
+            }
+
+            return black_king | black_queen | black_rook | black_bishop | black_knight | black_pawn;
         }
 
         //piece attacks
@@ -133,7 +132,7 @@ class Engine
                 attacks |= ((not_H_file & pawns) >> 7);
             }
 
-            return attacks;
+            return attacks & all_oppose(play);
         }
 
         uint64_t pawn_move_map(int play, uint64_t pawns){
@@ -248,7 +247,7 @@ class Engine
         uint64_t get_all_atks(uint64_t board, int bishop){
             uint64_t atks = 0ULL;
 
-            while(board > 0){
+            while(board){
                 int ind = get_lsb_ind(board);
                 board &= (board - 1);
                 atks |= slider_atk(ind, bishop);
@@ -270,10 +269,6 @@ class Engine
         uint64_t queen_attacks(int play){
             uint64_t curr_board = play ? black_queen : white_queen;
             uint64_t atks = get_all_atks(curr_board, 0);
-            print_board(atks);
-            cout << "\n";
-            print_board(get_all_atks(curr_board, 1));
-            cout << "\n";
             atks |= get_all_atks(curr_board, 1);
             return atks;
         }
@@ -296,17 +291,179 @@ class Engine
 
             return castle;
         }
-        //need to be able to evaluate how favourable a current position is
-        int eval_pos(){}
 
-        int generate_moves(){}
+        //evalutaes a given bitbard, iyts not dones yet as we need to make the eval boards
+        int eval_board(int board_num){
+            uint64_t b_val = pick_board(board_num);
+            //int* eval_b = 
+            
+            switch (board_num)
+            {
+                case 0:
+                    print_board(black_king);
+                    break;
+                case 1:
+                    print_board(black_queen);
+                    break;
+                case 2:
+                    print_board(black_rook);
+                    break;
+                case 3:
+                    print_board(black_bishop);
+                    break;
+                case 4:
+                    print_board(black_knight);
+                    break;
+                case 5:
+                    print_board(black_pawn);
+                    break;
+                case 6:
+                    print_board(white_king);
+                    break;
+                case 7:
+                    print_board(white_queen);
+                    break;
+                case 8:
+                    print_board(white_rook);
+                    break;
+                case 9:
+                    print_board(white_bishop);
+                    break;
+                case 10:
+                    print_board(white_knight);
+                    break;
+                case 11:
+                    print_board(white_pawn);
+                    break;
+                default:
+                    break;
+            }
+        }
+        //need to be able to evaluate how favourable a current position is
+        int eval_pos(){
+
+            for(int i = 0; i < 12; i++){
+                switch(i){
+                    case 0:
+                        print_board(black_king);
+                        break;
+                    case 1:
+                        print_board(black_queen);
+                        break;
+                    case 2:
+                        print_board(black_rook);
+                        break;
+                    case 3:
+                        print_board(black_bishop);
+                        break;
+                    case 4:
+                        print_board(black_knight);
+                        break;
+                    case 5:
+                        print_board(black_pawn);
+                        break;
+                    case 6:
+                        print_board(white_king);
+                        break;
+                    case 7:
+                        print_board(white_queen);
+                        break;
+                    case 8:
+                        print_board(white_rook);
+                        break;
+                    case 9:
+                        print_board(white_bishop);
+                        break;
+                    case 10:
+                        print_board(white_knight);
+                        break;
+                    case 11:
+                        print_board(white_pawn);
+                        break;
+                    default:
+                        break;
+                }
+            }
+            
+        }
+        
+        int addr_to_num(uint64_t* addr){
+            if(addr == &white_pawn){ return 1; }
+            else if(addr == &white_knight){ return 2; }
+            else if(addr == &white_bishop){ return 3; }
+            else if(addr == &white_rook){ return 4; }
+            else if(addr == &white_queen){ return 5; }
+            else if(addr == &white_king){ return 6; }
+            else if(addr == &black_pawn){ return 7; }
+            else if(addr == &black_knight){ return 8; }
+            else if(addr == &black_bishop){ return 9; }
+            else if(addr == &black_rook){ return 10; }
+            else if(addr == &black_queen){ return 11; }
+            else if(addr == &black_king){ return 12; }
+        }
+
+        uint64_t* to_addr(int num){
+            if(num == 1){ return &white_pawn; }
+            else if(num == 2){ return &white_knight; }
+            else if(num == 3){ return &white_bishop; }
+            else if(num == 4){ return &white_rook; }
+            else if(num == 5){ return &white_queen; }
+            else if(num == 6){ return &white_king; }
+            else if(num == 7){ return &black_pawn; }
+            else if(num == 8){ return &black_knight; }
+            else if(num == 9){ return &black_bishop; }
+            else if(num == 10){ return &black_rook; }
+            else if(num == 11){ return &black_queen; }
+            else if(num == 12){ return &black_king; }
+        }
+
+        uint64_t which_attk(int num, int play, int sq){
+            if(num == 1 || num == 7){ return pawn_attacks(play, sq); }
+            else if(num == 2 || num == 8){ return knight_attacks(play, sq); }
+            else if(num == 3 || num == 9){ return slider_atk(sq, 1); }
+            else if(num == 4  || num == 10){ return slider_atk(sq, 0); }
+            else if(num == 5 || num == 11){ return ( slider_atk(sq, 1) | slider_atk(sq, 0) ); }
+            else if(num == 6 || num == 12){ return king_attacks(play); }
+        }
+
+        uint32_t* generate_moves_basic(int play, uint32_t moves[512]){
+            int i = 0;
+            int cur_b = play ? 7 : 1;
+
+            while( (i < 512) && ((cur_b != 13 && play) || (!play && cur_b < 7))){
+                uint64_t board_val = *(to_addr(cur_b));
+                int count = 0;
+
+                while(board_val){
+                    int sq = get_lsb_ind(board_val);
+                    board_val &= (board_val - 1);
+                    uint64_t attk_b = which_attk(cur_b, play, sq);
+
+                    while(attk_b){
+                        int targ = get_lsb_ind(attk_b);
+                        attk_b &= (attk_b - 1);
+                        uint64_t* targ_b = figure_board(targ);
+
+                        moves[i] = (targ_b == nullptr) ? ((cur_b) | (sq << 8) | (targ << 14)) : ((cur_b) | (addr_to_num(targ_b) << 4) | (sq << 8) | (targ << 14));
+                        i++;
+                        //count++;
+                        
+                        if(i == 512){ break; }
+                    }
+                    if(i == 512){ cout << cur_b << endl; break; }
+                }
+                cur_b++;
+            }
+
+            return moves;
+        }
 
         //a move can be encoded in binary we just need to figure out the amount of bits
         int calc_move(){}
 
         //this is to figure out the address of thetarget board and the piece to be moved board
         uint64_t* figure_board(uint64_t from){
-            uint64_t target_sq = 1 << from;
+            uint64_t target_sq = 1ULL << from;
 
             if(target_sq & white_pawn > 0){ return &white_pawn; }
 
@@ -365,7 +522,7 @@ class Engine
             else{ return pawn_moves(play); }
         }
 
-        bool is_legal(int from, int target, uint64_t* piece_board, uint64_t* taken_board, uint64_t atk_map){
+        bool is_legal(int target, uint64_t* piece_board, uint64_t* taken_board, uint64_t atk_map){
             if(piece_board == nullptr){ return false; }
 
             else if(taken_board != nullptr){
@@ -399,7 +556,7 @@ class Engine
         void make_move(int pos, int target, int spc_move, int promote){
             //spc_move = special move aka promotion, enpassent and castling, promote tells what piece it is
             uint64_t* from = figure_board(pos);
-            uint64_t* to = figure_board(pos);
+            uint64_t* to = figure_board(target);
             uint64_t atk_map = right_move(from, curr_player);
 
             *from -= (1ULL << pos);

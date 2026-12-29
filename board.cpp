@@ -216,7 +216,7 @@ class Board: public Engine
             int t = choose_sq();
 
             uint64_t* piece_board = figure_board(f);
-            uint64_t* taken_board = figure_board(f);
+            uint64_t* taken_board = figure_board(t);
             uint64_t atk_map = right_move(piece_board, curr_player);
 
             *piece_board += ( (uint64_t) 1 << t );
@@ -224,7 +224,7 @@ class Board: public Engine
 
             if(taken_board != nullptr){ *taken_board -= ((uint64_t) 1 << t);}
 
-            while( !is_legal(f, t, piece_board, taken_board, atk_map) ){
+            while( !is_legal(t, piece_board, taken_board, atk_map) ){
                 cout << "enter the source square: ";
                 f = choose_sq();
 

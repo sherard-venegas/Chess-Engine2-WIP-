@@ -237,7 +237,6 @@ class Engine
             all_b += white_king + white_queen + white_rook + white_bishop + white_knight + white_pawn;
 
             uint64_t blockers = all_b & (bishop ? bishop_blk_m[sq] : rook_blk_m[sq]);
-            cout << "\n";
 
             int index = bishop ? transform(blockers, b_magics[sq], BBits[sq]) : transform(blockers, r_magics[sq], RBits[sq]);
             
@@ -427,10 +426,13 @@ class Engine
         }
 
         uint32_t* generate_moves_basic(int play, uint32_t moves[512]){
+            for(int i = 0; i < 512; i++){moves[i] = 0;}
+
             int i = 0;
             int cur_b = play ? 7 : 1;
+            int end = cur_b + 6;
 
-            while( (i < 512) && ((cur_b != 13 && play) || (!play && cur_b < 7))){
+            while( (i < 512) && (cur_b < end)){
                 uint64_t board_val = *(to_addr(cur_b));
                 int count = 0;
 
@@ -450,16 +452,61 @@ class Engine
                         
                         if(i == 512){ break; }
                     }
-                    if(i == 512){ cout << cur_b << endl; break; }
                 }
                 cur_b++;
             }
-
             return moves;
         }
 
         //a move can be encoded in binary we just need to figure out the amount of bits
-        int calc_move(){}
+        int calc_move( int depth ){
+            if(depth == 0){
+                return 1;
+            }
+
+            int bestM = 0;
+            int bestS = 0;
+
+            uint32_t moves[512];
+            uint32_t* moveP = generate_moves_basic(curr_player, moves);
+            int ind = 0;
+
+            uint64_t save_wp = white_pawn, save_wkn = white_knight, save_wb = white_bishop, save_wr = white_rook, save_wq = white_queen, save_wk = white_king;
+            uint64_t save_bp = black_pawn, save_bkn = black_knight, save_bb = black_bishop, save_br = black_rook, save_bq = black_queen, save_bk = black_king;
+            int saveP = curr_player;
+            int saveRi = c_rights;
+            int saveEn = en_pass_sq;
+
+            while(ind < 512 && moveP[ind] != 0){
+                uint32_t currM = moveP[ind];
+                int sourceB = (currM & 15), targB = ( (currM >> 4) & 15 ), sq = ( (currM >> 8) & 63 ), targ = ( (currM >> 14) & 63 );
+                
+                uint64_t* from = to_addr(sourceB); uint64_t* to = to_addr(targB);
+                make_move(sq, targ, from, to, -1, 0);
+                curr_player = !curr_player;
+                uint64_t atkM = which_attk(sourceB, curr_player, sq);
+
+                if(is_legal(targ, from, to, atkM)){
+                    int cur_score = calc_move(depth - 1);
+
+                    if( bestM == 0 || (cur_score <= bestS && !curr_player) || (curr_player && cur_score >= bestS) ){
+                        bestS = cur_score;
+                        bestM = currM;
+                    }
+                }
+
+                white_pawn = save_wp, white_knight = save_wkn, white_bishop = save_wb, white_rook = save_wr, white_queen = save_wq, white_king = save_wk;
+                black_pawn = save_bp, black_knight = save_bkn, black_bishop = save_bb, black_rook = save_br, black_queen = save_bq, black_king = save_bk;
+                curr_player = saveP;
+                en_pass_sq = saveEn;
+                c_rights = saveRi;
+
+                ind++;
+            }
+
+            if(depth == ahead){ return bestM; }
+            return bestS;
+        }
 
         //this is to figure out the address of thetarget board and the piece to be moved board
         uint64_t* figure_board(uint64_t from){
@@ -525,17 +572,17 @@ class Engine
         bool is_legal(int target, uint64_t* piece_board, uint64_t* taken_board, uint64_t atk_map){
             if(piece_board == nullptr){ return false; }
 
-            else if(taken_board != nullptr){
+            if(taken_board != nullptr){
                 if(piece_board == taken_board){ return false; }
 
                 else if( same_team(taken_board) ){ return false; }
             }
 
-            else if( ( atk_map & (1ULL << target) ) == 0 ){ return false; }
+            if( ( atk_map & (1ULL << target) ) == 0 ){ return false; }
 
-            else if( king_check(curr_player) ){ return false; }
+            if( king_check(curr_player) ){ return false; }
 
-            else{ return true; }
+            return true;
         }
 
         uint64_t* promotion_board(int promote){
@@ -552,13 +599,10 @@ class Engine
                         return nullptr;
                 }
         }
+        
         //need functions to make and undo moves, paramaeters subject to change
-        void make_move(int pos, int target, int spc_move, int promote){
+        void make_move(int pos, int target, uint64_t* from, uint64_t* to, int spc_move, int promote){
             //spc_move = special move aka promotion, enpassent and castling, promote tells what piece it is
-            uint64_t* from = figure_board(pos);
-            uint64_t* to = figure_board(target);
-            uint64_t atk_map = right_move(from, curr_player);
-
             *from -= (1ULL << pos);
             *from += (1ULL << target);
 
@@ -580,6 +624,7 @@ class Engine
         }
 
         //reverses the operation done to make the move to revert the board back to its original state
+        //may not be needed for the engine side
         void undo_move(int pos, int target, uint64_t* piece_b, uint64_t* taken_p, int spc_move, int promote){
             *piece_b -= ((uint64_t) 1 << target);
             *piece_b += ((uint64_t) 1 << pos);

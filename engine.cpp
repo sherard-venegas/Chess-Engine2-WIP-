@@ -4,7 +4,7 @@ using namespace std;
 class Engine
 {
     private:
-        int ahead;
+        int piles = 0;
         int curr_player = white;
         int en_pass_sq = -1;
         int c_rights = 0;
@@ -37,7 +37,7 @@ class Engine
     public:
         Engine ()
         {
-            ahead = 10;
+            piles = 10;
         }
 
         Engine (uint64_t BK, uint64_t BQ, uint64_t BR, uint64_t BB, uint64_t BN, uint64_t BP, uint64_t WK, uint64_t WQ, uint64_t WR, uint64_t WB, uint64_t WN, uint64_t WP, int right){
@@ -53,12 +53,12 @@ class Engine
             white_bishop = WB;
             white_knight = WN;
             white_pawn = WP;
-            ahead = 10;
+            piles = 10;
             c_rights = right;
         }
 
-        void set_piles(int piles){
-            ahead = piles;
+        void set_piles(int pile){
+            piles = pile;
         }
 
         //sets the boards for the begining
@@ -284,106 +284,39 @@ class Engine
             uint64_t blk_R = all_b & (play ? c_blk_b_R : c_blk_w_R);
             uint64_t blk_L = all_b & (play ? c_blk_b_L : c_blk_w_L);
 
-            if( !(blk_R) && ( side_r & (play ? 4 : 2) ) && (rooks & board << 3)){ castle |= (board << 2); }
+            if( !(blk_R) && ( side_r & (play ? 4 : 2) ) && (rooks & (board << 3))){ castle |= (board << 2); }
 
-            if( !(blk_L) && ( side_r & (play ? 8 : 1) ) && (rooks & board >> 4)){ castle |= (board >> 2); }
+            if( !(blk_L) && ( side_r & (play ? 8 : 1) ) && (rooks & (board >> 4))){ castle |= (board >> 2); }
 
             return castle;
         }
 
-        //evalutaes a given bitbard, iyts not dones yet as we need to make the eval boards
-        int eval_board(int board_num){
-            uint64_t b_val = pick_board(board_num);
-            //int* eval_b = 
-            
-            switch (board_num)
-            {
-                case 0:
-                    print_board(black_king);
-                    break;
-                case 1:
-                    print_board(black_queen);
-                    break;
-                case 2:
-                    print_board(black_rook);
-                    break;
-                case 3:
-                    print_board(black_bishop);
-                    break;
-                case 4:
-                    print_board(black_knight);
-                    break;
-                case 5:
-                    print_board(black_pawn);
-                    break;
-                case 6:
-                    print_board(white_king);
-                    break;
-                case 7:
-                    print_board(white_queen);
-                    break;
-                case 8:
-                    print_board(white_rook);
-                    break;
-                case 9:
-                    print_board(white_bishop);
-                    break;
-                case 10:
-                    print_board(white_knight);
-                    break;
-                case 11:
-                    print_board(white_pawn);
-                    break;
-                default:
-                    break;
-            }
-        }
-        //need to be able to evaluate how favourable a current position is
-        int eval_pos(){
 
-            for(int i = 0; i < 12; i++){
-                switch(i){
-                    case 0:
-                        print_board(black_king);
-                        break;
-                    case 1:
-                        print_board(black_queen);
-                        break;
-                    case 2:
-                        print_board(black_rook);
-                        break;
-                    case 3:
-                        print_board(black_bishop);
-                        break;
-                    case 4:
-                        print_board(black_knight);
-                        break;
-                    case 5:
-                        print_board(black_pawn);
-                        break;
-                    case 6:
-                        print_board(white_king);
-                        break;
-                    case 7:
-                        print_board(white_queen);
-                        break;
-                    case 8:
-                        print_board(white_rook);
-                        break;
-                    case 9:
-                        print_board(white_bishop);
-                        break;
-                    case 10:
-                        print_board(white_knight);
-                        break;
-                    case 11:
-                        print_board(white_pawn);
-                        break;
-                    default:
-                        break;
+        //evalutaes a given bitbard, iyts not dones yet as we need to make the eval boards
+        int eval_board(){
+            int eval = 0;
+
+            for(int i = 1; i < 13; i++){
+                uint64_t board_val = *to_addr(i);
+                int cur_b_eval = 0;
+
+                while(board_val){
+                    eval += piece_vals[i - 1];
+                    int ind = pop_1st_bit(&board_val);
+
+                    if(i > 6){ ind = mirror_pos[ind]; }
+
+                    if(i == 1 || i == 7){ cur_b_eval = pawn_points[ind]; }
+                    else if(i == 2 || i == 8){ cur_b_eval += knight_pts[ind]; }
+                    else if(i == 3 || i == 9 || i == 5 || i == 11){ cur_b_eval += bishop_pts[ind]; }
+                    else if(i == 4 || i == 10 || i == 5 || i == 11){ cur_b_eval += rook_pts[ind]; }
+                    else if(i == 6 || i == 12){ cur_b_eval += king_pts[ind]; }
                 }
+
+                i > 6 ? eval -= cur_b_eval : eval += cur_b_eval;
             }
-            
+
+            return eval;
         }
         
         int addr_to_num(uint64_t* addr){
@@ -399,6 +332,7 @@ class Engine
             else if(addr == &black_rook){ return 10; }
             else if(addr == &black_queen){ return 11; }
             else if(addr == &black_king){ return 12; }
+            else{ return 0; }
         }
 
         uint64_t* to_addr(int num){
@@ -414,10 +348,11 @@ class Engine
             else if(num == 10){ return &black_rook; }
             else if(num == 11){ return &black_queen; }
             else if(num == 12){ return &black_king; }
+            else{ return nullptr;}
         }
 
         uint64_t which_attk(int num, int play, int sq){
-            if(num == 1 || num == 7){ return pawn_attacks(play, sq); }
+            if(num == 1 || num == 7){ return (pawn_attacks(play, sq) & pawn_move_map(play, sq)); }
             else if(num == 2 || num == 8){ return knight_attacks(play, sq); }
             else if(num == 3 || num == 9){ return slider_atk(sq, 1); }
             else if(num == 4  || num == 10){ return slider_atk(sq, 0); }
@@ -459,13 +394,13 @@ class Engine
         }
 
         //a move can be encoded in binary we just need to figure out the amount of bits
-        int calc_move( int depth ){
+        uint32_t calc_move( int alpha, int beta, int depth ){
             if(depth == 0){
-                return 1;
+                return eval_board();
             }
 
-            int bestM = 0;
-            int bestS = 0;
+            uint32_t bestM = 0;
+            int bestS = -10000000;
 
             uint32_t moves[512];
             uint32_t* moveP = generate_moves_basic(curr_player, moves);
@@ -483,15 +418,21 @@ class Engine
                 
                 uint64_t* from = to_addr(sourceB); uint64_t* to = to_addr(targB);
                 make_move(sq, targ, from, to, -1, 0);
-                curr_player = !curr_player;
                 uint64_t atkM = which_attk(sourceB, curr_player, sq);
 
                 if(is_legal(targ, from, to, atkM)){
-                    int cur_score = calc_move(depth - 1);
+                    curr_player = !curr_player;
+                    int cur_score = -calc_move(-beta, - alpha, depth - 1);
 
-                    if( bestM == 0 || (cur_score <= bestS && !curr_player) || (curr_player && cur_score >= bestS) ){
+                    if(cur_score > bestS){
                         bestS = cur_score;
                         bestM = currM;
+                        if(cur_score > alpha){ alpha = cur_score; }
+                    }
+
+                    if(cur_score >= beta){
+                        if(depth == piles){ return bestM; }
+                        else{ return bestS; }
                     }
                 }
 
@@ -504,39 +445,37 @@ class Engine
                 ind++;
             }
 
-            if(depth == ahead){ return bestM; }
-            return bestS;
+            if(depth == piles){ return bestM; }
+            else{ return bestS; }
         }
 
         //this is to figure out the address of thetarget board and the piece to be moved board
         uint64_t* figure_board(uint64_t from){
-            uint64_t target_sq = 1ULL << from;
+            uint64_t target_sq = (1ULL << from);
 
-            if(target_sq & white_pawn > 0){ return &white_pawn; }
+            if((target_sq & white_pawn) > 0){ return &white_pawn; }
 
-            else if(target_sq & white_pawn > 0){ return &white_pawn; }
+            else if((target_sq & white_knight) > 0){ return &white_knight; }
 
-            else if(target_sq & white_knight > 0){ return &white_knight; }
+            else if((target_sq & white_bishop) > 0){ return &white_bishop; }
 
-            else if(target_sq & white_bishop > 0){ return &white_bishop; }
+            else if((target_sq & white_rook) > 0){ return &white_rook; }
 
-            else if(target_sq & white_rook > 0){ return &white_rook; }
+            else if((target_sq & white_queen) > 0){ return &white_queen; }
 
-            else if(target_sq & white_queen > 0){ return &white_queen; }
+            else if((target_sq & white_king) > 0){ return &white_king; }
 
-            else if(target_sq & white_king > 0){ return &white_king; }
+            else if((target_sq & black_pawn) > 0){ return &black_pawn; }
 
-            else if(target_sq & black_pawn > 0){ return &black_pawn; }
+            else if((target_sq & black_knight) > 0){ return &black_knight; }
 
-            else if(target_sq & black_knight > 0){ return &black_knight; }
+            else if((target_sq & black_bishop) > 0){ return &black_bishop; }
 
-            else if(target_sq & black_bishop > 0){ return &black_bishop; }
+            else if((target_sq & black_rook) > 0){ return &black_rook; }
 
-            else if(target_sq & black_rook > 0){ return &black_rook; }
+            else if((target_sq & black_queen) > 0){ return &black_queen; }
 
-            else if(target_sq & black_queen > 0){ return &black_queen; }
-
-            else if(target_sq & black_king > 0){ return &black_king; }
+            else if((target_sq & black_king) > 0){ return &black_king; }
 
             else{
                 return nullptr;
@@ -544,12 +483,12 @@ class Engine
         }
 
         bool same_team(uint64_t* taken_board){
-            uint64_t* pawn_board = curr_player ? &white_pawn : &black_pawn;
-            uint64_t* knight_board = curr_player ? &white_knight : &black_knight;
-            uint64_t* bishop_board = curr_player ? &white_bishop : &black_bishop;
-            uint64_t* rook_board = curr_player ? &white_rook : &black_rook;
-            uint64_t* queen_board = curr_player ? &white_queen : &black_queen;
-            uint64_t* king_board = curr_player ? &white_king : &black_king;
+            uint64_t* pawn_board = ( (!curr_player) ? &white_pawn : &black_pawn );
+            uint64_t* knight_board = ( (curr_player) ? &white_knight : &black_knight );
+            uint64_t* bishop_board = ( (!curr_player) ? &white_bishop : &black_bishop );
+            uint64_t* rook_board = ( (!curr_player) ? &white_rook : &black_rook );
+            uint64_t* queen_board = ( (!curr_player) ? &white_queen : &black_queen );
+            uint64_t* king_board = ( (!curr_player) ? &white_king : &black_king );
 
             if(taken_board == pawn_board || taken_board == knight_board || taken_board == bishop_board ||
             taken_board == rook_board || taken_board == queen_board || taken_board == king_board){
@@ -561,11 +500,11 @@ class Engine
         uint64_t right_move(uint64_t* board, int play){
             uint64_t comp = *board;
 
-            if(comp == play ? black_king : white_king){ return king_attacks(play); }
-            else if(comp == play ? black_queen : white_queen){ return queen_attacks(play); }
-            else if(comp == play ? black_rook : white_rook){ return rook_attacks(play); }
-            else if(comp == play ? black_bishop : white_bishop){ return bishop_attacks(play); }
-            else if(comp == play ? black_knight : white_knight){ return knight_attacks(play); }
+            if(comp == (play ? black_king : white_king)){ return king_attacks(play); }
+            else if(comp == (play ? black_queen : white_queen)){ return queen_attacks(play); }
+            else if(comp == (play ? black_rook : white_rook)){ return rook_attacks(play); }
+            else if(comp == (play ? black_bishop : white_bishop)){ return bishop_attacks(play); }
+            else if(comp == (play ? black_knight : white_knight)){ return knight_attacks(play); }
             else{ return pawn_moves(play); }
         }
 
@@ -610,7 +549,7 @@ class Engine
                 if(spc_move == 1){ //enpassent
                     *to -= 1ULL << ( curr_player ? (target - 8) : (target + 8) );
                 }
-                else{ *to -= ( (uint64_t) 1 << target ); }
+                else{ *to -= ( 1ULL << target ); }
             }
 
             if(spc_move == 0){//promotion
@@ -626,14 +565,14 @@ class Engine
         //reverses the operation done to make the move to revert the board back to its original state
         //may not be needed for the engine side
         void undo_move(int pos, int target, uint64_t* piece_b, uint64_t* taken_p, int spc_move, int promote){
-            *piece_b -= ((uint64_t) 1 << target);
-            *piece_b += ((uint64_t) 1 << pos);
+            *piece_b -= (1ULL << target);
+            *piece_b += (1ULL << pos);
 
             if(taken_p != nullptr){
                 if(*piece_b == (curr_player ? black_pawn : white_pawn) && target == en_pass_sq){
                     *taken_p += 1ULL << ( curr_player ? (target - 8) : (target + 8) );
                 }
-                else{ *taken_p += ( (uint64_t) 1 << target ); }
+                else{ *taken_p += ( 1ULL << target ); }
             }
 
             if(promote > -1){
@@ -661,4 +600,6 @@ class Engine
         bool is_mate(){}
 
         bool end_game(){}
+
+        int get_piles(){return piles;}
 };

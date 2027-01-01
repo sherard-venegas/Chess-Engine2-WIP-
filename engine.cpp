@@ -272,7 +272,20 @@ class Engine
             return atks;
         }
         
+        bool any_sq_atk(uint64_t board, int play){
+            uint64_t currB = board;
+
+            while (currB){
+                int sq = pop_1st_bit(&currB);
+                if(is_atkd(sq, play)){ return true; }
+            }
+
+            return false;
+        }
+
         uint64_t castle_move(int play){
+            if(king_check(play)){ return 0ULL; }
+
             int side_r = play ? (c_rights & 12) : (c_rights & 3);
             uint64_t board = play ? black_king : white_king;
             uint64_t rooks = play ? black_rook : white_rook;
@@ -281,12 +294,15 @@ class Engine
             uint64_t all_b = black_king + black_queen + black_rook + black_bishop + black_knight + black_pawn;
             all_b += white_king + white_queen + white_rook + white_bishop + white_knight + white_pawn;
 
+            bool atk_r = any_sq_atk( (play ? c_blk_b_R : c_blk_w_R), play );
+            bool atk_l = any_sq_atk( (play ? c_blk_b_L : c_blk_w_L), play );
+
             uint64_t blk_R = all_b & (play ? c_blk_b_R : c_blk_w_R);
             uint64_t blk_L = all_b & (play ? c_blk_b_L : c_blk_w_L);
 
-            if( !(blk_R) && ( side_r & (play ? 4 : 2) ) && (rooks & (board << 3))){ castle |= (board << 2); }
+            if( !(blk_R) && !(atk_r) && ( side_r & (play ? 4 : 2) ) && (rooks & (board << 3))){ castle |= (board << 2); }
 
-            if( !(blk_L) && ( side_r & (play ? 8 : 1) ) && (rooks & (board >> 4))){ castle |= (board >> 2); }
+            if( !(blk_L) && !(atk_l) && ( side_r & (play ? 8 : 1) ) && (rooks & (board >> 4))){ castle |= (board >> 2); }
 
             return castle;
         }
@@ -399,12 +415,17 @@ class Engine
                 return eval_board();
             }
 
+            if(king_check(curr_player)){
+                if(is_mate()){ return eval_board() + (curr_player ? 100000 : -100000); }
+            }
+
+            if(is_stale()){ return 0; }
+
             uint32_t bestM = 0;
             int bestS = -10000000;
 
             uint32_t moves[512];
             uint32_t* moveP = generate_moves_basic(curr_player, moves);
-            int ind = 0;
 
             uint64_t save_wp = white_pawn, save_wkn = white_knight, save_wb = white_bishop, save_wr = white_rook, save_wq = white_queen, save_wk = white_king;
             uint64_t save_bp = black_pawn, save_bkn = black_knight, save_bb = black_bishop, save_br = black_rook, save_bq = black_queen, save_bk = black_king;
@@ -412,13 +433,14 @@ class Engine
             int saveRi = c_rights;
             int saveEn = en_pass_sq;
 
-            while(ind < 512 && moveP[ind] != 0){
+            for(int ind = 0; ind < 512; ind++){
                 uint32_t currM = moveP[ind];
+                if(currM == 0){ break; }
                 int sourceB = (currM & 15), targB = ( (currM >> 4) & 15 ), sq = ( (currM >> 8) & 63 ), targ = ( (currM >> 14) & 63 );
                 
                 uint64_t* from = to_addr(sourceB); uint64_t* to = to_addr(targB);
-                make_move(sq, targ, from, to, -1, 0);
                 uint64_t atkM = which_attk(sourceB, curr_player, sq);
+                make_move(sq, targ, from, to, -1, 0);
 
                 if(is_legal(targ, from, to, atkM)){
                     curr_player = !curr_player;
@@ -441,8 +463,6 @@ class Engine
                 curr_player = saveP;
                 en_pass_sq = saveEn;
                 c_rights = saveRi;
-
-                ind++;
             }
 
             if(depth == piles){ return bestM; }
@@ -484,7 +504,7 @@ class Engine
 
         bool same_team(uint64_t* taken_board){
             uint64_t* pawn_board = ( (!curr_player) ? &white_pawn : &black_pawn );
-            uint64_t* knight_board = ( (curr_player) ? &white_knight : &black_knight );
+            uint64_t* knight_board = ( (!curr_player) ? &white_knight : &black_knight );
             uint64_t* bishop_board = ( (!curr_player) ? &white_bishop : &black_bishop );
             uint64_t* rook_board = ( (!curr_player) ? &white_rook : &black_rook );
             uint64_t* queen_board = ( (!curr_player) ? &white_queen : &black_queen );
@@ -511,11 +531,7 @@ class Engine
         bool is_legal(int target, uint64_t* piece_board, uint64_t* taken_board, uint64_t atk_map){
             if(piece_board == nullptr){ return false; }
 
-            if(taken_board != nullptr){
-                if(piece_board == taken_board){ return false; }
-
-                else if( same_team(taken_board) ){ return false; }
-            }
+            if(taken_board != nullptr){ if( same_team(taken_board) ){ return false; } }
 
             if( ( atk_map & (1ULL << target) ) == 0 ){ return false; }
 
@@ -592,14 +608,49 @@ class Engine
         bool is_stale(){
             bool check = king_check(curr_player);
             uint64_t attacks = king_attacks(curr_player) | queen_attacks(curr_player) | rook_attacks(curr_player)
-                                  | bishop_attacks(curr_player) | knight_attacks(curr_player) | pawn_attacks(curr_player);
+                                  | bishop_attacks(curr_player) | knight_attacks(curr_player) | pawn_attacks(curr_player) | pawn_moves(curr_player);
             
-            return (attacks == 0) && !check;
+            return (attacks == 0) && (!check);
         }
 
-        bool is_mate(){}
+        bool is_mate(){
+            uint32_t moves[512];
+            uint32_t* moveP = generate_moves_basic(curr_player, moves);
+            int ind = 0;
 
-        bool end_game(){}
+            uint64_t save_wp = white_pawn, save_wkn = white_knight, save_wb = white_bishop, save_wr = white_rook, save_wq = white_queen, save_wk = white_king;
+            uint64_t save_bp = black_pawn, save_bkn = black_knight, save_bb = black_bishop, save_br = black_rook, save_bq = black_queen, save_bk = black_king;
+            int saveP = curr_player;
+            int saveRi = c_rights;
+            int saveEn = en_pass_sq;
+
+            for(int i = 0; i < 512; i++){
+                uint32_t currM = moveP[ind];
+                if(currM == 0){ break; }
+                int sourceB = (currM & 15), targB = ( (currM >> 4) & 15 ), sq = ( (currM >> 8) & 63 ), targ = ( (currM >> 14) & 63 );
+                
+                uint64_t* from = to_addr(sourceB); uint64_t* to = to_addr(targB);
+                uint64_t atkM = which_attk(sourceB, curr_player, sq);
+                make_move(sq, targ, from, to, -1, 0);
+
+                if(is_legal(targ, from, to, atkM)){
+                    white_pawn = save_wp, white_knight = save_wkn, white_bishop = save_wb, white_rook = save_wr, white_queen = save_wq, white_king = save_wk;
+                    black_pawn = save_bp, black_knight = save_bkn, black_bishop = save_bb, black_rook = save_br, black_queen = save_bq, black_king = save_bk;
+                    curr_player = saveP;
+                    en_pass_sq = saveEn;
+                    c_rights = saveRi;
+                    return false;
+                }
+
+                white_pawn = save_wp, white_knight = save_wkn, white_bishop = save_wb, white_rook = save_wr, white_queen = save_wq, white_king = save_wk;
+                black_pawn = save_bp, black_knight = save_bkn, black_bishop = save_bb, black_rook = save_br, black_queen = save_bq, black_king = save_bk;
+                curr_player = saveP;
+                en_pass_sq = saveEn;
+                c_rights = saveRi;
+            }
+
+            return true;
+        }
 
         int get_piles(){return piles;}
 };

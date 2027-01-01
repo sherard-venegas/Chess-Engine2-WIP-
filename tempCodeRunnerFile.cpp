@@ -1,1 +1,0 @@
-cout << eng.calc_move(3) << endl;
